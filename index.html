@@ -4191,6 +4191,8 @@ const I18N = {
     'send.error':             'Sorry, something went wrong. Please try again.',
 
     // ── Filter drawer labels & placeholders (options/BRANDS stay English as keys) ──
+    'filter.color': 'Exterior color',
+    'filter.features': 'Features',
     'filter.usage':           "How you'll use it",
     'filter.passengers':      'Passengers',
     'filter.powertrain':      'Powertrain',
@@ -4420,6 +4422,8 @@ const I18N = {
     'learning.locked':        '“只是了解”模式还在开发中 —— 即将推出。',
     'send.error':             '抱歉，出了点问题，请重试一次。',
 
+    'filter.color': '车身颜色',
+    'filter.features': '功能配置',
     'filter.usage':           '用车场景',
     'filter.passengers':      '乘坐人数',
     'filter.powertrain':      '能源类型',
@@ -5190,7 +5194,7 @@ function applyConversationFilters(pool) {
     'City':     ['hatchback', 'city', 'minicar'],
   };
 
-  let out = pool;
+  let out = pool.filter(matchesExtraPreferences);
   if (fuels.length) {
     out = out.filter(c => {
       const f = String(c.fuel || '').toLowerCase();
@@ -5224,9 +5228,8 @@ function applyConversationFilters(pool) {
     }
   }
 
-  // If the filters wiped out the whole model, fall back to the unfiltered
-  // model results so we never show an empty grid for an in-stock model.
-  return out.length ? out : pool;
+  // Keep confirmed constraints even when this model has no matching listings.
+  return out;
 }
 
 function matchInventory(modelStr) {
@@ -5361,7 +5364,7 @@ function getLiveRecommendations() {
     'City':     ['hatchback', 'city', 'minicar'],
   };
 
-  let pool = allInventory.slice();
+  let pool = allInventory.filter(matchesExtraPreferences);
 
   if (fuels.length) {
     pool = pool.filter(c => {
@@ -5396,8 +5399,7 @@ function getLiveRecommendations() {
     }
   }
 
-  // If filters wiped out everything, fall back to the full pool
-  if (pool.length === 0) pool = allInventory.slice();
+  // Preserve confirmed constraints when no listings match; show the empty state.
 
   // Group by brand+model, sort by stock count desc
   const groups = new Map();
@@ -5587,11 +5589,47 @@ function buildLiveRecs() {
 
 }
 
+function matchesExtraPreferences(car) {
+  const colors = getConfirmedOptionsForGroup('color');
+  const color = String(car.baseColorCode || car.color || '').toLowerCase().replace(/grey/g, 'gray');
+  if (colors.length && !colors.some(c => color.includes(c.toLowerCase()))) return false;
+  const equipment = (car.equipment || []).join(' ').toLowerCase();
+  const has = feature => {
+    if (feature === 'AWD') return /allwheel|fourwheel|4wd|awd/i.test(car.driveWheel || '');
+    if (feature === 'Tow hitch') return car.hasTowHitch === true || /hengerfeste|towbar|tow hitch/.test(equipment);
+    const patterns = { Sunroof:/panorama|soltak|sunroof/, 'Heated seats':/heated seats|seat heating|setevarme|varme.*seter|oppvarm.*seter/, 'Premium audio':/harman|bose|b&o|bang.*olufsen|sonos|premium audio|canton/, 'Leather seats':/skinnset|seter.*skinn|skinn.*seter|leather seats|seats.*leather/ };
+    if (feature === 'Leather seats' && /skinn|leather/i.test(car.interior || '')) return true;
+    return patterns[feature]?.test(equipment) || false;
+  };
+  if (!getConfirmedOptionsForGroup('features').every(has)) return false;
+  return Object.keys(activeChips).filter(k => activeChips[k] && k.includes(':Avoid ')).every(k => {
+    const [group, opt] = k.split(':Avoid ');
+    if (group === 'color') return !color.includes(opt.toLowerCase());
+    if (group === 'features') return !has(opt);
+    if (group === 'brand') return String(car.brand || '').toLowerCase() !== opt.toLowerCase();
+    if (group === 'fuel') return !humanFuel(car.fuel).toLowerCase().includes(opt.toLowerCase());
+    if (group === 'size') return !String(car.carBody || '').toLowerCase().includes(({SUV:'sportutilityvehicle', Van:'van', Family:'stationwagon', Compact:'hatchback', City:'minicar', 'Mid-size':'sedan'})[opt] || opt.toLowerCase());
+    return true;
+  });
+}
+
+function listingUrl(car) {
+  if (!car) return '';
+  if (car.carId) return 'https://www.bruktbil.no/bil/' + encodeURIComponent(car.carId);
+  return '';
+}
+
+function openListing(url) {
+  if (url && /^https:\/\//i.test(url)) window.open(url, '_blank', 'noopener,noreferrer');
+  else showToast(t('collection.detailSoon'));
+}
+
 function apiCarToItem(car) {
   const image = (car.carImages && car.carImages.length)
     ? (car.carImages.find(i => i.sortOrder === 0) || car.carImages[0]).normalUrl
     : null;
   return {
+    listingUrl: listingUrl(car),
     year:     String(car.modelYear || ''),
     trim:     car.variant || '',
     // Add "driven" so users know this is the odometer reading, not a range/distance
@@ -5626,6 +5664,10 @@ function makeFilters() {
     { key: 'fuel',   title: t('filter.powertrain'),
       placeholder: t('filter.fuelNone'),
       options: ['Electric','Hybrid','Petrol','Diesel'] },
+    { key: 'color', title: t('filter.color'), placeholder: t('filter.notDiscussed'),
+      options: ['Black','White','Gray','Silver','Blue','Red','Green','Brown','Beige','Yellow','Orange','Purple'] },
+    { key: 'features', title: t('filter.features'), placeholder: t('filter.notDiscussed'),
+      options: ['AWD','Tow hitch','Sunroof','Heated seats','Premium audio','Leather seats'] },
     { key: 'size',   title: t('filter.size'),
       placeholder: t('filter.sizeNone'),
       options: ['City','Compact','Mid-size','Family','SUV','Van'] },
@@ -6427,14 +6469,14 @@ function refreshJumpButtons() {
 }
 
 // ── summary helpers — what's been confirmed for each topic ───────────────
-function getConfirmedOptionsForGroup(groupKey) {
+function getConfirmedOptionsForGroup(groupKey, includeAvoided = false) {
   return Object.keys(activeChips)
-    .filter(k => k.startsWith(groupKey + ':'))
+    .filter(k => activeChips[k] && k.startsWith(groupKey + ':') && (includeAvoided || !k.startsWith(groupKey + ':Avoid ')))
     .map(k => k.split(':').slice(1).join(':'));
 }
 
 function getConfirmedSummary(groupKey) {
-  const opts = getConfirmedOptionsForGroup(groupKey);
+  const opts = getConfirmedOptionsForGroup(groupKey, true);
   if (opts.length === 0) return null;
   if (groupKey === 'seats') {
     return opts.length === 1 ? `${opts[0]} seats` : opts.join(' or ') + ' seats';
@@ -7298,100 +7340,84 @@ function buildFilterLookup() {
   return map;
 }
 
-function syncFiltersFromText(text) {
-  // Snapshot to detect newly-activated chips after this run
-  const before = Object.assign({}, activeChips);
-
-  // Anchor candidate = the user message that just got appended
-  // (it's the last .msg element since we run AFTER appendUserMessage).
-  const allMsgs = document.querySelectorAll('#stream .msg');
-  const userAnchor = allMsgs.length ? allMsgs[allMsgs.length - 1] : null;
-  const userAnchorId = userAnchor ? userAnchor.id : null;
-
-  const lookup = buildFilterLookup();
-  const lower = text.toLowerCase();
-  let changed = false;
-
-  Object.entries(lookup).forEach(([word, { groupKey, opt }]) => {
-    const matched = word.includes(' ')
-      ? lower.includes(word)
-      : new RegExp(`\\b${word}\\b`).test(lower);
-    if (matched) {
-      const key = `${groupKey}:${opt}`;
-      if (!activeChips[key]) { activeChips[key] = true; changed = true; }
-    }
-  });
-
+// Deterministic, bilingual preference extraction. Only user text is scanned.
+// Preserve exclusions explicitly; latest positive choices replace that group's old choices.
+function extractPreferences(text) {
   const aliases = {
-    'commut': 'usage:Commuting',
-    'city driv': 'usage:City driving',
-    'family': 'usage:Family use',
-    'road trip': 'usage:Road trips',
-    'mountain': 'usage:Mountain trips',
-    'leisure': 'usage:Leisure',
-    'electric': 'fuel:Electric',
-    'hybrid': 'fuel:Hybrid',
-    'petrol': 'fuel:Petrol',
-    'diesel': 'fuel:Diesel',
-    'suv': 'size:SUV',
-    'compact': 'size:Compact',
-    'van': 'size:Van',
-    'just me': 'seats:2',
-    'just myself': 'seats:2',
-    'alone': 'seats:2',
+    usage: { Commuting:['commuting','commute','通勤'], 'City driving':['city driving','市区驾驶'], 'Mountain trips':['mountain trips','mountain','山路'], 'Family use':['family use','family','家庭用车'], 'Road trips':['road trips','road trip','自驾','长途'], Leisure:['leisure','休闲'] },
+    fuel: { Electric:['electric','ev','evs','bev','纯电','电动车'], Hybrid:['hybrid','phev','plug-in','混动','混合动力'], Petrol:['petrol','gasoline','汽油'], Diesel:['diesel','柴油'] },
+    size: { City:['city car','微型车'], Compact:['compact','紧凑型','小型车'], 'Mid-size':['mid-size','midsize','中型车'], Family:['wagon','旅行车'], SUV:['suv'], Van:['van','mpv','面包车'] },
+    color: { Black:['black','黑色'], White:['white','白色'], Gray:['gray','grey','灰色'], Silver:['silver','银色'], Blue:['blue','蓝色'], Red:['red','红色'], Green:['green','绿色'], Brown:['brown','棕色'], Beige:['beige','米色'], Yellow:['yellow','黄色'], Orange:['orange','橙色'], Purple:['purple','紫色'] },
+    features: { AWD:['awd','4wd','four-wheel drive','all-wheel drive','四驱'], 'Tow hitch':['tow hitch','towbar','拖车钩'], Sunroof:['sunroof','panoramic roof','天窗'], 'Heated seats':['heated seats','seat heating','座椅加热'], 'Premium audio':['premium audio','高级音响','高端音响'], 'Leather seats':['leather seats','真皮座椅'] },
+    brand: Object.fromEntries(BRANDS.map(b => [b,[b.toLowerCase()]])),
   };
-
-  // Multi-word aliases use substring match; single-word aliases require a
-  // word-boundary match so e.g. "alone" doesn't get found inside other words.
-  Object.entries(aliases).forEach(([alias, chipKey]) => {
-    const matched = alias.includes(' ')
-      ? lower.includes(alias)
-      : new RegExp(`\\b${alias}\\b`, 'i').test(lower);
-    if (matched && !activeChips[chipKey]) { activeChips[chipKey] = true; changed = true; }
-  });
-
-  // Short/colloquial fuel shortenings the AI and users actually type. These
-  // MUST use word boundaries — "ev" inside "every" or "level" would otherwise
-  // false-trigger Electric.
-  const FUEL_SHORT = [
-    { re: /\b(?:ev|evs|bev|bevs|battery[- ]electric|all[- ]electric|fully[- ]electric)\b/i,  chip: 'fuel:Electric' },
-    { re: /\b(?:phev|plug[- ]in(?:[- ]hybrid)?)\b/i,                                          chip: 'fuel:Hybrid' },
-    { re: /\b(?:gasoline|gas)\b/i,                                                            chip: 'fuel:Petrol' },
-  ];
-  FUEL_SHORT.forEach(({ re, chip }) => {
-    if (re.test(lower) && !activeChips[chip]) { activeChips[chip] = true; changed = true; }
-  });
-
-  const seatChip = inferSeatsFromText(lower);
-  if (seatChip) {
-    Object.keys(activeChips).forEach(k => { if (k.startsWith('seats:') && k !== seatChip) delete activeChips[k]; });
-    if (!activeChips[seatChip]) { activeChips[seatChip] = true; changed = true; }
-  }
-
-  const budget = inferBudgetFromText(lower);
-  if (budget) {
-    const slider = document.getElementById('budgetMin');
-    if (slider) {
-      setBudgetRange(budget.min, budget.max, true /* fromChat */);
-      changed = true;
-    } else {
-      pendingBudget = budget;
-      changed = true;
+  Object.assign(aliases.brand, { Volkswagen:['volkswagen','vw','大众'], Audi:['audi','奥迪'], BMW:['bmw','宝马'], Volvo:['volvo','沃尔沃'], Tesla:['tesla','特斯拉'], Toyota:['toyota','丰田'], Mercedes:['mercedes','奔驰'] });
+  const result = {};
+  // Clause boundaries reset negation; "red or blue" remains one clause.
+  const cleaned = text.toLowerCase().replace(/\bfrom\s+[^,;.]+?\s+to\s+/g, 'to ');
+  const clauses = cleaned.split(/[,，;；.!。！\n]|\bbut\b|但是|但|而是|\band\s+(?=(?:i\s+)?(?:want|need|prefer|avoid)\b)/);
+  for (const clause of clauses) {
+    if (!clause.trim()) continue;
+    const explicit = /\b(want|need|prefer|choose|avoid|no|not|don't|do not|change|switch|updated|add)\b|想要|需要|喜欢|偏好|不要|不喜欢|避免|改成|换成|选择/.test(clause);
+    if (/\b(compare|versus|difference)\b|区别/.test(clause)) continue;
+    if ((!explicit && /[?？]|\b(what|how|why|explain|compare|versus|difference|unsure)\b|怎么样|如何|区别|了解|不确定/.test(clause)) || /\bnot sure\b|还没想好/.test(clause)) continue;
+    for (const [group, options] of Object.entries(aliases)) {
+      for (const [option, words] of Object.entries(options)) {
+        const hits = words.flatMap(word => {
+          const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const re = new RegExp(/[a-z]/i.test(word) ? '\\b' + escaped + '\\b' : escaped, 'gi');
+          return [...clause.matchAll(re)];
+        });
+        if (!hits.length) continue;
+        const hit = hits.sort((a,b) => b.index-a.index)[0];
+        const before = clause.slice(0, hit.index);
+        const after = clause.slice(hit.index + hit[0].length);
+        const negative = /(?:\b(?:no|not|avoid|without|don't want|do not want|don't like|do not like|exclude)\b|不要|不想要|不喜欢|避免|排除)[^,;.!?，；。！？]*$/.test(before) || /^\s*(?:不要|不考虑|不喜欢)/.test(after);
+        const update = result[group] || (result[group] = { include:[], exclude:[], clear:false });
+        if (/change|switch|改成|换成/.test(clause)) update.replace = true;
+        const target = negative ? update.exclude : update.include;
+        if (!target.includes(option)) target.push(option);
+      }
     }
-    if (userAnchorId) topicAnchors.budget = userAnchorId;
+    const clearNames = { color:'colou?r|颜色', brand:'brand|品牌', fuel:'fuel|powertrain|动力|能源', size:'size|尺寸', features:'features?|配置' };
+    for (const [group, name] of Object.entries(clearNames)) {
+      if (new RegExp('(?:any|no preference|no specific preference|不限|无所谓|没有偏好).*?(?:'+name+')|(?:'+name+').*?(?:doesn.t matter|no preference|不限|无所谓|都可以)').test(clause)) {
+        result[group] = { include:[], exclude:[], clear:true };
+      }
+    }
   }
+  // Bare numeric answers are interpreted only when the previous AI asked for seats.
+  const lower = text.toLowerCase();
+  const explicitSeats = lower.match(/(?:\b(\d+)\s*[- ]?seats?\b|\b(\d+)\s*[- ]?seater\b|(\d+)\s*座)/);
+  const lastAI = typeof messages !== 'undefined' ? [...messages].reverse().find(m => m.role === 'assistant') : null;
+  const seatContext = lastAI && typeof detectMessageTopic === 'function' && detectMessageTopic(typeof lastAI.content === 'string' ? lastAI.content : (lastAI.content.en || '')) === 'seats';
+  const bareSeats = seatContext && lower.match(/^\s*([2-7])\s*$/);
+  const seat = explicitSeats ? +(explicitSeats[1] || explicitSeats[2] || explicitSeats[3]) : bareSeats ? +bareSeats[1] : null;
+  const inferred = !/[?？]|\b(compare|what|how)\b|不要|不需要|don't|do not/.test(lower) && inferSeatsFromText(lower);
+  if (!/[?？]|不要|不需要|don't|do not/.test(lower) && (seat || inferred)) result.seats = { include:[seat ? (seat >= 7 ? '7+' : String(seat <= 2 ? 2 : seat <= 4 ? 4 : seat)) : inferred.split(':')[1]], exclude:[], clear:false };
+  return result;
+}
 
-  // Anchor every group that gained at least one new chip in this run
-  // to the user message that was just sent.
-  if (userAnchorId) {
-    const newGroups = new Set();
-    Object.keys(activeChips).forEach(key => {
-      if (!before[key]) newGroups.add(key.split(':')[0]);
-    });
-    newGroups.forEach(g => { topicAnchors[g] = userAnchorId; });
+function syncFiltersFromText(text) {
+  const before = JSON.stringify(activeChips);
+  const allMsgs = document.querySelectorAll('#stream .msg');
+  const anchor = allMsgs.length ? allMsgs[allMsgs.length - 1].id : null;
+  const updates = extractPreferences(text);
+  for (const [group, update] of Object.entries(updates)) {
+    if (update.clear) Object.keys(activeChips).forEach(k => { if (k.startsWith(group + ':')) delete activeChips[k]; });
+    if (update.include.length) {
+      if ((group !== 'features' && group !== 'usage') || update.replace) Object.keys(activeChips).forEach(k => { if (k.startsWith(group + ':') && !k.startsWith(group + ':Avoid ')) delete activeChips[k]; });
+      update.include.forEach(opt => { delete activeChips[group + ':Avoid ' + opt]; activeChips[group + ':' + opt] = true; });
+    }
+    update.exclude.forEach(opt => { delete activeChips[group + ':' + opt]; activeChips[group + ':Avoid ' + opt] = true; });
+    if (anchor) topicAnchors[group] = anchor;
   }
-
-  if (changed) { buildSidebar(); bumpToldBadge(); }
+  const normalized = text.toLowerCase().replace(/(\d+(?:\.\d+)?)\s*万/g, (_, n) => String(Number(n)*10000))
+    .replace(/(\d+)\s*(?:以内|以下)/g, 'under $1 kr').replace(/(\d+)\s*(?:以上|起)/g, 'above $1 kr')
+    .replace(/预算(?:是|为)?/g, 'budget ').replace(/大约|大概/g, 'around ').replace(/(\d+)左右/g, 'around $1');
+  const budget = /[?？]|\b(what|how|explain)\b|不要|不需要/.test(normalized) ? null : inferBudgetFromText(normalized);
+  if (budget) { setBudgetRange(budget.min, budget.max, true); if (anchor) topicAnchors.budget = anchor; }
+  if (before !== JSON.stringify(activeChips) || budget) { buildSidebar(); bumpToldBadge(); }
 }
 
 let pendingBudget = null;
@@ -7531,7 +7557,7 @@ let vehicleFollowupTokens = new Set();
 
 function vehicleReference(it, modelName, modelOnly) {
   const details = modelOnly ? { model: modelName } : {
-    model: modelName, listingId: it._raw?.id || null,
+    model: modelName, listingId: it._raw?.id || null, listingUrl: it.listingUrl || (it._raw?.carId ? 'https://www.bruktbil.no/bil/' + encodeURIComponent(it._raw.carId) : ''),
     year: it.year, trim: it.trim, price: it.price, mileage: it.mileage,
     fuel: it.fuel, range: it.range, seats: it.seats, location: it.location,
   };
@@ -9231,13 +9257,7 @@ function renderInventory(items, model, msgEl, realData = false) {
     });
 
     card.querySelector('.inv-cta').addEventListener('click', () => {
-      // If real data, open the bruktbil.no listing page
-      const rawId = it._raw?.id;
-      if (rawId) {
-        window.open(`https://www.bruktbil.no/bil/${rawId}`, '_blank');
-      } else {
-        showToast(t('inv.comingSoon', { id }));
-      }
+      openListing(it.listingUrl || listingUrl(it._raw));
     });
 
     grid.appendChild(card);
@@ -9337,9 +9357,7 @@ function renderCollection() {
     ask.setAttribute('aria-pressed', String(added));
     ask.onclick = () => { closeCollection(); toggleVehicleInChat(reference); };
     card.querySelector('.coll-card-details').onclick = () => {
-      const listingId = reference.details.listingId;
-      if (listingId) window.open('https://www.bruktbil.no/bil/' + encodeURIComponent(listingId), '_blank', 'noopener');
-      else showToast(t('collection.detailSoon'));
+      openListing(reference.details.listingUrl);
     };
     card.querySelector('.coll-card-remove').addEventListener('click', () => { unpinCar(c.model); });
     body.appendChild(card);
@@ -9453,6 +9471,7 @@ async function sendMessage() {
     const inv = getAvailableModelsHint();
     const allMessages = [
       { role: 'system', content: SYSTEM_PROMPT + langDirective() },
+      { role: 'system', content: 'Current user-confirmed shopping preferences (Avoid means excluded): ' + JSON.stringify(typeof activeChips === 'undefined' ? {} : activeChips) + '. Respect these preferences and ask before relaxing them.' },
       ...(inv ? [{ role: 'system', content: inv }] : []),
       ...toApiMessages(messages),
     ];
@@ -10816,9 +10835,7 @@ function showToast(msg) {
       if (typeof opts.onViewDetails === 'function') {
         opts.onViewDetails();
       } else {
-        const rawId = it._raw?.id;
-        if (rawId) window.open(`https://www.bruktbil.no/bil/${rawId}`, '_blank');
-        else if (typeof showToast === 'function') showToast(t('inv.comingSoon', { id }));
+        openListing(it.listingUrl || listingUrl(it._raw));
       }
     });
 
