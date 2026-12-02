@@ -3855,104 +3855,9 @@ body.v2-layout .hero-bottom .v2-inv-head { padding-bottom: 16px; border-bottom: 
   }
   body.v2-layout .hero-bottom .v2-card-img { object-fit: contain; }
 }
-
-/* v1.1.0 — high-fidelity Møller advisor workspace. */
-body.v2-layout { --hf-line: rgba(0,25,70,.12); --hf-muted: #667184; }
-.topbar { height: 72px; background: #fff; padding-inline: 32px; }
-.topbar-logo { height: 30px; }
-body.v2-layout .chat-mode-bar { border-bottom: 1px solid var(--hf-line); padding-inline: 28px; }
-.mode-toggle button { font-size: 15px; padding: 22px 0; }
-.mode-toggle button.on::after { height: 2px; bottom: 0; }
-.mode-toggle button.locked { display: none; }
-.advisor-caption { margin-left: auto; font-size: 13px; color: var(--hf-muted); }
-body.v2-layout .col-center { background: #fcfbf9; }
-body.v2-layout .stream { padding: 28px 28px 20px; gap: 24px; }
-body.v2-layout .msg { min-width: 0; }
-body.v2-layout .msg .bub { font-size: 16px; line-height: 1.7; padding: 20px; border-radius: 12px; }
-body.v2-layout .msg.ai .bub { background: #f1eee8; border: 0; box-shadow: none; }
-body.v2-layout .msg.user .bub { border-radius: 12px 12px 3px 12px; }
-body.v2-layout .composer { padding: 16px 24px 24px; border-top: 0; }
-.cbox { border-radius: 12px; padding: 16px; background: #fff; box-shadow: 0 4px 20px rgba(0,25,70,.04); }
-.cbox:focus-within { border-color: var(--moller-blue); box-shadow: 0 0 0 3px rgba(0,25,70,.06); }
-.input-field { font-size: 16px; line-height: 1.6; }
-.btn-send { min-height: 42px; min-width: 84px; border-radius: 7px; font-size: 14px; background: var(--moller-blue); }
-.btn-send:disabled { background: #e8e9ec; color: #7a8290; opacity: 1; }
-.btn-send:not(:disabled):hover { background: #163b71; }
-.quick-reply-label { font-size: 11px; letter-spacing: .12em; color: var(--hf-muted); }
-.quick-chips { gap: 8px; }
-.quick-chips .chip { font-size: 13px; line-height: 1.4; min-height: 36px; padding: 9px 12px; background: #fff; border: 1px solid var(--hf-line); border-radius: 7px; }
-.quick-chips .chip:hover { border-color: var(--moller-blue); background: #eef2f8; }
-.v2-told-strip { margin: 18px 24px 0; padding: 16px; border: 1px solid var(--hf-line); border-radius: 10px; background: #fff; gap: 10px; }
-.v2-told-strip-eyebrow { font-size: 11px; letter-spacing: .13em; color: var(--hf-muted); }
-.v2-told-strip-chips { gap: 6px; }
-.v2-told-chip { padding: 8px 10px; gap: 8px; font-size: 13px; border-radius: 5px; background: #f6f5f2; border: 0; white-space: normal; flex-wrap: wrap; }
-.v2-told-chip-label { font-size: 10px; letter-spacing: .06em; }
-.v2-told-chip-change { font-size: 12px; color: #a83e29; min-height: 24px; }
-.v2-dock-section-eyebrow { font-size: 11px; letter-spacing: .14em; font-weight: 500; color: #f39179; }
-.v2-dock-section-title { font-size: clamp(24px,2vw,34px); line-height: 1.2; letter-spacing: -.025em; font-weight: 400; }
-.v2-dock-section-head { gap: 7px; padding-bottom: 18px; }
-.v2-card { border-radius: 10px; background: #fff; box-shadow: none; border: 1px solid rgba(255,255,255,.15); transition: box-shadow .2s, border-color .2s; }
-.v2-card:hover { border-color: #a5b9d7; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
-.v2-card-heading { align-items: flex-start; gap: 8px; min-height: 42px; }
-.v2-card-name { font-size: 16px; line-height: 1.35; }
-.v2-card-price { font-size: 24px; line-height: 1.2; letter-spacing: -.025em; margin-block: 3px; }
-.v2-card-sub { font-size: 13px; line-height: 1.5; }
-.v2-card-reason { padding: 8px 0; margin: 0; font-size: 12px; background: transparent; color: #5b687b; border-top: 1px solid var(--hf-line); border-radius: 0; }
-.v2-card-reason-label { color: #a83e29; }
-.v2-card-actions { gap: 8px; padding-top: 8px; }
-.v2-card-cta, .v2-card-save { min-height: 42px; border-radius: 6px; font-size: 13px; padding: 10px; line-height: 1.3; }
-.v2-card .vehicle-add { font-size: 11px; min-height: 30px; padding: 6px 8px; border-radius: 5px; }
-.vehicle-comparison { border-radius: 10px; }
-.vehicle-reference { border: 1px solid var(--hf-line); border-radius: 8px; }
-:where(button,a,textarea):focus-visible { outline: 3px solid #d96b50; outline-offset: 4px; }
-@media (min-width: 901px) {
-  body.v2-layout { --desktop-chat-width: clamp(360px,32vw,520px); --vehicle-card-height: 372px; }
-  body.v2-layout .app:not(.is-onboarding) .col-spacer.left.hero,
-  body.v2-layout .app:not(.is-onboarding) .col-spacer.left.hero:has(#v2VizBody > .fuel-cards),
-  body.v2-layout .app:not(.is-onboarding) .col-spacer.left.hero:has(#v2VizBody > .vehicle-comparison) {
-    display: flex !important; flex-direction: column; gap: 28px !important;
-    overflow-y: auto !important; overscroll-behavior: contain;
-    padding: 28px clamp(24px,2.5vw,56px) !important;
-  }
-  body.v2-layout .v2-viz-wrap { flex: 0 0 auto; overflow: visible; }
-  body.v2-layout .v2-viz-wrap #v2VizBody { flex: 0 0 auto; height: auto; overflow: auto; padding-bottom: 6px; }
-  body.v2-layout .hero-bottom { flex: 0 0 auto; overflow: visible; padding-top: 24px; border-top: 1px solid rgba(255,255,255,.15); }
-  body.v2-layout .hero-bottom .v2-dock-section-head,
-  body.v2-layout .hero-bottom .v2-inv-head { min-height: 64px; padding-block: 0 18px; }
-  body.v2-layout .hero-bottom #heroRecsBody,
-  body.v2-layout .hero-bottom .v2-inv-grid { flex: 0 0 auto; height: auto; min-height: 0; padding-bottom: 4px; }
-  body.v2-layout .hero-bottom .v2-card-body { flex: 0 0 210px; min-height: 210px; padding: 16px; gap: 5px; }
-  body.v2-layout .hero-bottom .v2-card-img { object-fit: cover; }
-  body.v2-layout #v2VizBody .fuel-card { background: #f8f7f3; border: 1px solid rgba(255,255,255,.3); border-radius: 8px; padding: 14px; }
-  body.v2-layout #v2VizBody .fuel-tag { color: #626e80; }
-  body.v2-layout #v2VizBody .fuel-name { font-size: 19px; }
-  body.v2-layout #v2VizBody .fuel-row { border-color: rgba(0,25,70,.1); }
-  .app.is-onboarding .hero-headline { font-size: clamp(36px,3.6vw,64px); line-height: 1.12; letter-spacing: -.025em; max-width: 42vw; }
-  .app.is-onboarding .hero-cta-btn { border-radius: 8px; }
-  .app.is-onboarding .hero-cta-label { font-size: 20px; }
-}
-@media (min-width: 901px) and (max-height: 850px) {
-  body.v2-layout { --dock-card-height: 300px; --vehicle-card-height: 352px; }
-  body.v2-layout .app:not(.is-onboarding) .col-spacer.left.hero { padding-block: 22px !important; gap: 22px !important; }
-  body.v2-layout .hero-bottom { padding-top: 20px; }
-  body.v2-layout .v2-dock-section-title { font-size: 26px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
-}
-
-/* Keep full model names and reserve enough room for every card action. */
-.v2-card { position: relative; }
-.v2-card-heading .vehicle-add { position: absolute; top: 12px; right: 12px; background: #fff; border: 1px solid rgba(0,25,70,.18); box-shadow: 0 2px 8px rgba(0,0,0,.08); }
-@media (min-width: 901px) {
-  body.v2-layout { --vehicle-card-height: 400px; --dock-card-height: 344px; }
-  body.v2-layout .hero-bottom .v2-card-body { flex-basis: 240px; min-height: 240px; }
-  body.v2-layout #v2VizBody .fuel-card-head { min-height: 62px; }
-  body.v2-layout #v2VizBody .fuel-glyph { height: 40px; }
-}
 </style>
 </head>
-<body class="v2-layout" data-version="1.1.0">
+<body class="v2-layout">
 
 <div class="app is-onboarding">
 
@@ -4034,7 +3939,6 @@ body.v2-layout .composer { padding: 16px 24px 24px; border-top: 0; }
           <button data-mode="shopping" class="on" onclick="setConversationMode('shopping')" data-i18n="mode.shopping">Find a car</button>
           <button data-mode="learning" class="locked" disabled aria-disabled="true" onclick="showLearningLocked()" data-i18n="mode.learning">Just learning</button>
         </div>
-        <span class="advisor-caption" data-i18n="advisor.caption">Personal car advisor</span>
       </div>
 
       <div class="stream" id="stream"></div>
@@ -4047,7 +3951,7 @@ body.v2-layout .composer { padding: 16px 24px 24px; border-top: 0; }
         </div>
         <div class="cbox">
           <div class="tokens-row" id="tokensRow"></div>
-          <textarea class="input-field" id="inputField" rows="1" aria-label="Message your car advisor"
+          <textarea class="input-field" id="inputField" rows="1"
             placeholder="Tell the assistant what you need…" data-i18n-ph="input.placeholder"
             onkeydown="handleKey(event)" oninput="updateSend(); autoGrow(this)"></textarea>
           <div class="cfoot">
@@ -4368,7 +4272,6 @@ const I18N = {
     'send.error':             'Sorry, something went wrong. Please try again.',
 
     // ── Filter drawer labels & placeholders (options/BRANDS stay English as keys) ──
-    'advisor.caption': 'Personal car advisor',
     'filter.color': 'Exterior color',
     'filter.features': 'Features',
     'filter.usage':           "How you'll use it",
@@ -4600,7 +4503,6 @@ const I18N = {
     'learning.locked':        '“只是了解”模式还在开发中 —— 即将推出。',
     'send.error':             '抱歉，出了点问题，请重试一次。',
 
-    'advisor.caption': '专属购车顾问',
     'filter.color': '车身颜色',
     'filter.features': '功能配置',
     'filter.usage':           '用车场景',
